@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Services.Pipewire
@@ -24,6 +25,8 @@ Item {
   property bool passwordPamConfigured: false
   property bool fingerprintConfigured: false
   property bool previewVisible: false
+  property string restoreFocusAddress: ""
+  property bool restoreFocusPending: false
   property string enteredPassword: ""
   property string pendingPassword: ""
   property string failureMessage: ""
@@ -192,6 +195,13 @@ Item {
       return false
     }
 
+    // Capture before the lock surface is created. This same service handles
+    // keyboard, menu, idle, and suspend locks.
+    var activeToplevel = Hyprland.activeToplevel
+    var address = activeToplevel ? String(activeToplevel.address || "") : ""
+    restoreFocusAddress = /^0x[0-9a-f]+$/i.test(address) ? address : ""
+    restoreFocusPending = false
+
     resetAuthenticationState()
     lockRequested = true
     armBlankTimer()
@@ -210,6 +220,8 @@ Item {
   function finishUnlock() {
     if (!root.locked && !lockRequested) return
 
+    // Only a successful authentication may restore the captured client.
+    restoreFocusPending = restoreFocusAddress.length > 0
     lockRequested = false
     pendingSessionLock = false
     sessionLockStabilizeTimer.stop()
@@ -320,6 +332,11 @@ Item {
         pendingSessionLockTimer.stop()
         root.resetAuthenticationState()
         root.runWake()
+      }
+
+      if (!locked && root.restoreFocusPending) {
+        root.restoreFocusPending = false
+        restoreFocusTimer.restart()
       }
     }
 
@@ -451,6 +468,25 @@ Item {
     interval: 250
     repeat: false
     onTriggered: root.startFingerprint()
+  }
+
+  Timer {
+    id: restoreFocusTimer
+    interval: 150
+    repeat: false
+    onTriggered: {
+      var address = root.restoreFocusAddress
+      root.restoreFocusAddress = ""
+      if (!address) return
+
+      var toplevels = Hyprland.toplevels.values
+      for (var i = 0; i < toplevels.length; i++) {
+        if (toplevels[i].address === address) {
+          Hyprland.dispatch('hl.dsp.focus({ window = "address:' + address + '" })')
+          return
+        }
+      }
+    }
   }
 
   Process {
