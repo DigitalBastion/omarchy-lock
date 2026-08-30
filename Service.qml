@@ -344,6 +344,10 @@ Item {
       id: lockSurface
       color: Color.background
 
+      onVisibleChanged: {
+        if (visible) Qt.callLater(lockView.forcePasswordFocus)
+      }
+
       LockView {
         id: lockView
         anchors.fill: parent

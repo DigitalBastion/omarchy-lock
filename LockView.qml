@@ -132,7 +132,7 @@ Item {
   }
 
   function forcePasswordFocus() {
-    passwordInput.forceActiveFocus()
+    if (passwordInput.enabled) passwordInput.forceActiveFocus()
   }
 
   function clearPassword() {
@@ -285,7 +285,9 @@ Item {
         anchors.leftMargin: inputField.borderLeft + 18 + root.fingerprintReserve
         verticalAlignment: TextInput.AlignVCenter
         horizontalAlignment: TextInput.AlignHCenter
+        focus: true
         activeFocusOnPress: true
+        activeFocusOnTab: true
         clip: true
         enabled: root.inputEnabled && !root.authenticatingPassword && root.confirmationAction.length === 0
         readOnly: root.authenticatingPassword || root.confirmationAction.length > 0
